@@ -1,0 +1,41 @@
+image: python:3.11-slim
+
+stages:
+  - quality
+  - smoke
+
+variables:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUNBUFFERED: "1"
+
+cache:
+  paths:
+    - .cache/pip
+
+before_script:
+  - python -m pip install --upgrade pip
+  - pip install -r requirements.txt
+
+syntax_check:
+  stage: quality
+  script:
+    - python -m compileall -q src
+
+unit_tests:
+  stage: quality
+  script:
+    - |
+      if find tests -type f -name "test_*.py" | grep -q .; then
+        pytest -q
+      else
+        echo "No tests collected yet (tests/test_*.py)."
+      fi
+
+cli_smoke:
+  stage: smoke
+  script:
+    - python src/models/train.py --help
+    - python src/evaluation/evaluate.py --help
+    - python -c "from src.api.app import app; print(app.title)"
+

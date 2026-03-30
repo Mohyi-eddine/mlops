@@ -1,0 +1,22 @@
+{
+  "experiment_name": "fraud-detection-mlops",
+  "selection_metric": "pr_auc",
+  "split": {
+    "test_size": 0.2,
+    "validation_size": 0.2,
+    "random_state": 42
+  },
+  "candidates": [
+    {
+      "name": "random_forest_selected",
+      "model_type": "random_forest",
+      "normalization": "none",
+      "params": {
+        "n_estimators": 300,
+        "class_weight": "balanced_subsample",
+        "random_state": 42,
+        "n_jobs": -1
+      }
+    }
+  ]
+}

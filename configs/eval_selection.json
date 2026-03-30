@@ -1,0 +1,53 @@
+{
+  "selection_rule": "max PR-AUC val, puis seuil val avec recall>=0.90 et precision max",
+  "min_recall_target": 0.9,
+  "selected_normalisation": "none",
+  "selected_model": "random_forest",
+  "selected_threshold": 0.01,
+  "test_metrics": {
+    "model": "random_forest",
+    "normalisation": "none",
+    "threshold": 0.01,
+    "roc_auc": 0.9566498799857591,
+    "pr_auc": 0.8634403971317537,
+    "precision": 0.1660377358490566,
+    "recall": 0.8979591836734694,
+    "f1": 0.2802547770700637,
+    "tn": 56422.0,
+    "fp": 442.0,
+    "fn": 10.0,
+    "tp": 88.0
+  },
+  "topk": [
+    {
+      "k": 100,
+      "fraudes_capturees": 84,
+      "precision_topk": 0.84
+    },
+    {
+      "k": 200,
+      "fraudes_capturees": 88,
+      "precision_topk": 0.44
+    },
+    {
+      "k": 500,
+      "fraudes_capturees": 88,
+      "precision_topk": 0.176
+    },
+    {
+      "k": 1000,
+      "fraudes_capturees": 89,
+      "precision_topk": 0.089
+    },
+    {
+      "k": 2000,
+      "fraudes_capturees": 90,
+      "precision_topk": 0.045
+    },
+    {
+      "k": 5000,
+      "fraudes_capturees": 90,
+      "precision_topk": 0.018
+    }
+  ]
+}

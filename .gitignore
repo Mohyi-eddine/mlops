@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Notebook checkpoints
+.ipynb_checkpoints/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local runtime / experiments
+mlruns/
+mlartifacts/
+mlflow.db
+*.db
+
+# Generated reports and artifacts
+reports/evaluation/
+reports/eda/
+reports/review_queue/
+configs/train_selection.json
+configs/deploy_selection.json
+configs/model.env
+
+# Local data artifacts (raw source file is external)
+data/raw/*.csv
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep

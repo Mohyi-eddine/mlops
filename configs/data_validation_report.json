@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "errors": [],
+  "data_path": "data\\raw\\creditcard.csv",
+  "schema": {
+    "expected_n_columns": 31,
+    "actual_n_columns": 31,
+    "missing_columns": [],
+    "extra_columns": []
+  },
+  "missing_values": {
+    "total_missing": 0,
+    "missing_by_column": {}
+  },
+  "target": {
+    "unique_values": [
+      0,
+      1
+    ],
+    "counts": {
+      "0": 284315,
+      "1": 492
+    },
+    "fraud_ratio": 0.001727485630620034
+  },
+  "basic_stats": {
+    "n_rows": 284807,
+    "n_cols": 31,
+    "amount_min": 0.0,
+    "time_min": 0.0
+  }
+}

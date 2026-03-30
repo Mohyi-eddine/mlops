@@ -1,0 +1,208 @@
+﻿x-app-env: &app_env
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+  MLFLOW_EXPERIMENT_NAME: fraud-detection-mlops
+  MLFLOW_EVALUATION_EXPERIMENT_NAME: fraud-evaluation-experiments
+
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.1.0
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./mlruns:/mlflow/mlruns
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri sqlite:////mlflow/mlruns/mlflow.db
+      --default-artifact-root file:///mlflow/mlruns
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  train:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: mlops-fraud:latest
+    profiles: ["full"]
+    working_dir: /app
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    environment:
+      <<: *app_env
+    volumes:
+      - ./:/app
+      - ./mlruns:/mlflow/mlruns
+    command: >
+      sh -c "
+      python src/models/train.py --config-path configs/train_config.json
+      "
+
+  deploy_pipeline:
+    image: mlops-fraud:latest
+    profiles: ["full"]
+    working_dir: /app
+    depends_on:
+      mlflow:
+        condition: service_healthy
+      train:
+        condition: service_completed_successfully
+    environment:
+      <<: *app_env
+    volumes:
+      - ./:/app
+      - ./mlruns:/mlflow/mlruns
+    command: >
+      sh -c "
+      python src/deployment/run_registry_pipeline.py
+      --tracking-uri http://mlflow:5000
+      --evaluation-policy top_k
+      --top-k 500
+      --top-k-values 100 200 300 400 500 600 1000
+      --min-score-floor 0.002
+      --model-name fraud_detector
+      --alias production
+      "
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    image: mlops-fraud-api:latest
+    profiles: ["full"]
+    working_dir: /app
+    depends_on:
+      mlflow:
+        condition: service_healthy
+      deploy_pipeline:
+        condition: service_completed_successfully
+    ports:
+      - "8000:8000"
+    environment:
+      <<: *app_env
+      MODEL_URI: models:/fraud_detector@production
+    volumes:
+      - ./:/app
+      - ./mlruns:/mlflow/mlruns
+    command: >
+      sh -c "
+      python -m uvicorn src.api.app:app --host 0.0.0.0 --port 8000
+      "
+
+  api_dev:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    image: mlops-fraud-api:latest
+    profiles: ["dev"]
+    working_dir: /app
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      <<: *app_env
+    volumes:
+      - ./:/app
+      - ./mlruns:/mlflow/mlruns
+    command: >
+      sh -c "
+      python -m uvicorn src.api.app:app --host 0.0.0.0 --port 8000
+      "
+
+  notebook:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: mlops-fraud:latest
+    profiles: ["ds"]
+    working_dir: /app
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    ports:
+      - "8888:8888"
+    environment:
+      <<: *app_env
+      JUPYTER_TOKEN: ds
+    volumes:
+      - ./:/app
+      - ./mlruns:/mlflow/mlruns
+    command: >
+      sh -c "
+      python -m jupyter lab
+      --ip=0.0.0.0
+      --port=8888
+      --no-browser
+      --allow-root
+      --ServerApp.token=$${JUPYTER_TOKEN}
+      --ServerApp.password=''
+      "
+
+  train_ds:
+    image: mlops-fraud:latest
+    profiles: ["ds"]
+    working_dir: /app
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    environment:
+      <<: *app_env
+    volumes:
+      - ./:/app
+      - ./mlruns:/mlflow/mlruns
+    command: >
+      sh -c "
+      python src/models/train.py --config-path configs/train_config.json
+      "
+
+  evaluate_ds:
+    image: mlops-fraud:latest
+    profiles: ["ds"]
+    working_dir: /app
+    depends_on:
+      mlflow:
+        condition: service_healthy
+      train_ds:
+        condition: service_completed_successfully
+    environment:
+      <<: *app_env
+    volumes:
+      - ./:/app
+      - ./mlruns:/mlflow/mlruns
+    command: >
+      sh -c "
+      RUN_ID=$$(python -c \"import json; print(json.load(open('configs/train_selection.json', 'r', encoding='utf-8'))['selected_final_run_id'])\") &&
+      python src/evaluation/evaluate.py
+      --tracking-uri http://mlflow:5000
+      --experiment-name fraud-evaluation-experiments
+      --model-uri runs:/$$RUN_ID/model
+      --evaluation-policy top_k
+      --top-k 500
+      --top-k-values 100 200 300 400 500 600 1000
+      --min-score-floor 0.002
+      --log-to-mlflow
+      "
+
+  quality:
+    image: mlops-fraud:latest
+    working_dir: /app
+    profiles: ["ci"]
+    environment:
+      <<: *app_env
+    volumes:
+      - ./:/app
+    command: >
+      sh -c "
+      python -m compileall -q src &&
+      if find tests -type f -name 'test_*.py' | grep -q .; then pytest -q; else echo 'No tests collected yet (tests/test_*.py).'; fi &&
+      python src/models/train.py --help &&
+      python src/evaluation/evaluate.py --help &&
+      python -c \"from src.api.app import app; print(app.title)\"
+      "
